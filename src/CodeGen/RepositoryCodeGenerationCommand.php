@@ -11,10 +11,12 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
 use SplFileInfo;
+use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 
+#[AsCommand(name: 'efabrica:nette-repo:code-gen')]
 class RepositoryCodeGenerationCommand extends Command
 {
     private string $appDir;
@@ -49,7 +51,7 @@ class RepositoryCodeGenerationCommand extends Command
      */
     public function __construct(string $appDir, object $config, EntityStructureFactory $structureFactory, Structure $structure)
     {
-        parent::__construct('efabrica:nette-repo:code-gen');
+        parent::__construct();
         $this->inflector = InflectorFactory::create()->build();
         $this->appDir = $appDir;
         $this->repoDir = 'modules/Core';
