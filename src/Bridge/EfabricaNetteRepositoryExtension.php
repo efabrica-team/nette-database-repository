@@ -19,9 +19,14 @@ use Efabrica\NetteRepository\Traits\SoftDelete\SoftDeleteEventSubscriber;
 use Efabrica\NetteRepository\Traits\Sorting\SortingEventSubscriber;
 use Efabrica\NetteRepository\Traits\TreeTraverse\TreeTraverseEventSubscriber;
 use Nette\DI\CompilerExtension;
+use Nette\DI\Definitions\Statement;
+use Nette\PhpGenerator\Literal;
 use Nette\Schema\Expect;
 use Nette\Schema\Schema;
+use ReflectionClass;
 use Symfony\Component\Console\Application;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\LazyCommand;
 
 class EfabricaNetteRepositoryExtension extends CompilerExtension
 {
@@ -56,7 +61,7 @@ class EfabricaNetteRepositoryExtension extends CompilerExtension
 
         $builder->addDefinition('symfonyConsoleApp')
             ->setFactory(Application::class)
-            ->addSetup('addCommand', [$builder->getDefinition($this->prefix('codeGenCommand'))])
+            ->addSetup('addCommand', [$this->lazyCommand(RepositoryCodeGenerationCommand::class, $this->prefix('codeGenCommand'))])
         ;
 
         $builder->addDefinition($this->prefix('castEventSubscriber'))->setFactory(CastEventSubscriber::class);
@@ -70,6 +75,29 @@ class EfabricaNetteRepositoryExtension extends CompilerExtension
         $builder->addDefinition($this->prefix('repoEventSubscriber'))->setFactory(RepositoryEventSubscriber::class);
         $builder->addDefinition($this->prefix('treeTraverseEventSubscriber'))->setFactory(TreeTraverseEventSubscriber::class);
         $builder->addDefinition($this->prefix('sortingEventSubscriber'))->setFactory(SortingEventSubscriber::class);
+    }
+
+    /**
+     * Wraps the command in a LazyCommand so it (and its dependencies) is only built when actually run.
+     * @param class-string $class
+     */
+    private function lazyCommand(string $class, string $serviceName): Statement
+    {
+        $attribute = (new ReflectionClass($class))->getAttributes(AsCommand::class)[0]->newInstance();
+        $aliases = explode('|', $attribute->name);
+        $name = array_shift($aliases);
+        $hidden = $name === '';
+        if ($hidden) {
+            $name = (string) array_shift($aliases);
+        }
+
+        return new Statement(LazyCommand::class, [
+            $name,
+            $aliases,
+            $attribute->description ?? '',
+            $hidden,
+            new Literal('fn() => $this->getService(?)', [$serviceName]),
+        ]);
     }
 
     public function getDefaultIgnoreTables(): array
